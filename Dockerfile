@@ -1,10 +1,14 @@
-FROM python:3.11-slim
+FROM python:3.13-alpine
 
-# Install Docker CLI so the container can query logs and trigger postmap via mailcow's docker compose
-RUN apt-get update && apt-get install -y docker.io && rm -rf /var/lib/apt/lists/*
+# tzdata makes TZ work for log timestamps and expiry dates.
+RUN apk add --no-cache tzdata
+
+ARG VERSION=dev
+ENV APP_VERSION=${VERSION} \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
-COPY auto_discard.py .
-RUN chmod +x auto_discard.py
+COPY mailcow_auto_discard/ ./mailcow_auto_discard/
 
-CMD ["python3", "-u", "auto_discard.py"]
+CMD ["python", "-m", "mailcow_auto_discard"]

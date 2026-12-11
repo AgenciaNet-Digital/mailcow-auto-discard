@@ -1,27 +1,29 @@
 services:
 
-  #Container customizado, que recolhe bounces de caixas inexistentes,
-  #e adiciona em um transport_map para dropar silenciosamente
+  # Watches postfix logs for bounces caused by non-existent external recipients
+  # (only in mail sent by WATCHED_SENDERS) and adds those recipients to a
+  # transport map that silently discards further mail to them.
   mailcow-auto-discard:
-    build: /opt/mailcow-auto-discard
+    image: ghcr.io/agencianet-digital/mailcow-auto-discard:1.0.0
     container_name: mailcow-auto-discard
     restart: always
+    # Talks to Docker over the socket only: no network needed.
+    network_mode: none
 
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - /opt/mailcow-dockerized:/opt/mailcow-dockerized
+      - ./data/conf/postfix:/etc/postfix
       - /opt/mailcow-auto-discard/state:/app/state
-      - /opt/mailcow-dockerized/data/conf/postfix:/etc/postfix
 
     environment:
-      - TZ=America/Sao_Paulo
+      - TZ=${TZ}
+      - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
       - DBNAME=${DBNAME}
       - DBUSER=${DBUSER}
       - DBPASS=${DBPASS}
-      - DBHOST=mailcowdockerized-mysql-mailcow-1
-      - CHECK_INTERVAL_SECONDS=3600
       - EXPIRATION_DAYS=365
-      - WATCHED_SENDER_DOMAINS=example.com, example.org
+      - WATCHED_SENDERS=example.com, example.org
 
     depends_on:
       - postfix-mailcow
+      - mysql-mailcow
