@@ -16,13 +16,46 @@ services:
       - /opt/mailcow-auto-discard/state:/app/state
 
     environment:
+      # --- From mailcow.conf (leave as they are) ---
       - TZ=${TZ}
       - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
       - DBNAME=${DBNAME}
       - DBUSER=${DBUSER}
       - DBPASS=${DBPASS}
-      - EXPIRATION_DAYS=365
+
+      # --- Detection ---
+      # Required. Domains (subdomains included) and/or addresses, comma or space separated.
       - WATCHED_SENDERS=example.com, example.org
+      # Domains and/or addresses never listed; matching entries are removed at startup.
+      - EXCLUDED_RECIPIENTS=
+      # Days a recipient stays listed; 0 = forever.
+      - EXPIRATION_DAYS=365
+      # Right-hand side of each map entry. For an immediate bounce to the sender
+      # instead of silence: error:5.1.1 Recipient does not exist (cached)
+      - "TRANSPORT_ACTION=discard:Auto-discarded due to permanent non-existent bounce"
+      # true = only log what would be added, write nothing.
+      - DRY_RUN=false
+
+      # --- Timing ---
+      # How often new entries are applied, expired ones removed and state saved.
+      # The health check fails after 3x this value (at least 120 s) without progress.
+      - SYNC_INTERVAL_SECONDS=60
+      # Log history re-read at startup, before the last processed position.
+      - LOOKBACK_SECONDS=3600
+
+      # --- Containers (blank = auto-detect by compose labels) ---
+      - POSTFIX_CONTAINER=
+      - MYSQL_CONTAINER=
+
+      # --- Paths (match the volumes above; change only together with them) ---
+      - MAP_FILE=/etc/postfix/extra_transport.map
+      - POSTFIX_MAP_FILE=/opt/postfix/conf/extra_transport.map
+      - STATE_FILE=/app/state/extra_transport_state.json
+      - DOCKER_SOCKET=/var/run/docker.sock
+      - HEARTBEAT_FILE=/tmp/mailcow-auto-discard.heartbeat
+
+      # --- Logging: DEBUG, INFO, WARNING or ERROR ---
+      - LOG_LEVEL=INFO
 
     depends_on:
       - postfix-mailcow

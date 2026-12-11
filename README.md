@@ -105,7 +105,9 @@ would add and writes nothing.
 
 ## Configuration
 
-All settings are environment variables.
+All settings are environment variables. The provided
+[`docker-compose.override.yml`](docker-compose.override.yml) lists every one of them with its
+default value.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -122,6 +124,8 @@ All settings are environment variables.
 | `MAP_FILE` | `/etc/postfix/extra_transport.map` | Map path inside this container. |
 | `POSTFIX_MAP_FILE` | `/opt/postfix/conf/extra_transport.map` | The same file, as the postfix container sees it. |
 | `STATE_FILE` | `/app/state/extra_transport_state.json` | Where listed recipients and the log position are kept. |
+| `DOCKER_SOCKET` | `/var/run/docker.sock` | Docker socket path inside this container. |
+| `HEARTBEAT_FILE` | `/tmp/mailcow-auto-discard.heartbeat` | File the health check reads. |
 | `LOG_LEVEL` | `INFO` | `DEBUG` also logs ignored bounces to local recipients. |
 
 ## Operations
