@@ -1,0 +1,17 @@
+[project]
+name = "mailcow-auto-discard"
+description = "Discard mail to external recipients that keep bouncing as non-existent, for mailcow"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
