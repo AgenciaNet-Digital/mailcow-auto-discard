@@ -15,6 +15,11 @@ def _terminate(signum, _frame):
 
 
 def main() -> int:
+    if sys.argv[1:] == ["healthcheck"]:
+        from . import health
+
+        return health.check()
+
     try:
         cfg = Config.from_env()
     except ConfigError as e:

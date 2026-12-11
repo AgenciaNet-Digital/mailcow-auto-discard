@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 
-from . import __version__
+from . import __version__, health
 from .config import Config
 from .docker_api import Container, DockerClient, DockerError
 from .postfix_log import AddressMatcher, Candidate, LogProcessor
@@ -93,6 +94,9 @@ class Service:
         self._last_sync = 0.0
         self._dry_run_seen: set[str] = set()
         self._format_warned = False
+        # Health: the log stream works and the last map update succeeded.
+        self._stream_ok = False
+        self._map_ok = True
 
     def _postfix(self) -> Container:
         if self._postfix_container is None:
@@ -110,6 +114,11 @@ class Service:
             f"{cfg.expiration_days} days" if cfg.expiration_days else "never",
             cfg.sync_interval, " (DRY RUN: nothing will be written)" if cfg.dry_run else "",
         )
+        # /tmp survives a container restart: don't report health left over from the last run.
+        try:
+            os.unlink(health.HEARTBEAT_FILE)
+        except FileNotFoundError:
+            pass
         removed = self.state.remove_matching(self.processor.excluded)
         for r in removed:
             log.info("Removed %s from the list: it matches EXCLUDED_RECIPIENTS", r)
@@ -125,9 +134,11 @@ class Service:
                 backoff = 5
             except TimeoutError:
                 # No log line within sync_interval: a quiet server. Sync and reconnect.
+                self._stream_ok = True
                 backoff = 5
             except (DockerError, OSError) as e:
                 log.error("%s; retrying in %ds", e, backoff)
+                self._stream_ok = False
                 self._postfix_container = None
                 self.sync()
                 time.sleep(backoff)
@@ -149,6 +160,7 @@ class Service:
         since = self._since()
         log.debug("Following logs of %s since %s", container.name, since)
         for raw in self.docker.follow_logs(container, since, read_timeout=self.cfg.sync_interval):
+            self._stream_ok = True
             ts, _, line = raw.partition(" ")
             candidate = self.processor.feed(line)
             if candidate:
@@ -181,17 +193,25 @@ class Service:
         self._last_sync = time.monotonic()
         self.processor.purge(TRACK_MAX_AGE)
         self._check_log_format()
-        if self.cfg.dry_run:
-            return
+        if not self.cfg.dry_run:
+            self._sync_map_and_state()
+        if self._stream_ok and self._map_ok:
+            try:
+                health.beat()
+            except OSError as e:
+                log.warning("Writing the health check heartbeat failed: %s", e)
 
+    def _sync_map_and_state(self) -> None:
         for r in self.state.expire(now()):
             log.info("Expired: %s removed from the list", r)
         try:
             if self.map.sync(self.state.recipients):
                 log.info("Transport map updated: %d recipients", len(self.state.recipients))
+            self._map_ok = True
         except (DockerError, OSError, TransportMapError) as e:
             # Retried at the next sync: the map file or its compiled form is out of date.
             log.error("Updating the transport map failed: %s", e)
+            self._map_ok = False
             self._postfix_container = None
         try:
             self.state.save()

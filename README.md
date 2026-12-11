@@ -141,6 +141,21 @@ container rewrites the map from its state file.
 and resumes from there, so bounces logged while it was down are still picked up. When
 postfix restarts, it reconnects on its own.
 
+**Health check.** The image has a built-in Docker health check, shown by
+`docker compose ps`. The container is healthy while it follows postfix's log and its last
+transport map update succeeded. The check runs every 5 minutes, and every 30 seconds during
+the first 5 minutes after start. It fails when the service has not confirmed it is working
+for 3 × `SYNC_INTERVAL_SECONDS` (at least 2 minutes), for example because postfix is down
+or `postmap` keeps failing. After two failed checks the container is marked `unhealthy`. To
+see why, run:
+
+```sh
+docker compose exec mailcow-auto-discard python -m mailcow_auto_discard healthcheck
+```
+
+Docker does not restart unhealthy containers by itself. Use your monitoring, or a tool such
+as autoheal, if you want that.
+
 **State file.** If the state file cannot be read, the container stops with an error instead
 of starting with an empty list, because an empty list would clear the transport map.
 
